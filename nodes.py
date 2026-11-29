@@ -3,7 +3,8 @@ from state import ResearchState
 from tools import search_tool
 import json
 from langchain.messages import AIMessage
-from vectorstore import retriver
+from retriever.retrieval import rrf_function, semantic_retriever,bm25_retriever,rerank_documents
+
 
 
 
@@ -291,10 +292,12 @@ def evaluator_node(state: ResearchState):
 
 
 # RAG retriever node
-def rag_retriver_node(state:ResearchState):
-    question = state['question']
-    analysis = state['analysis']
-    
+def rag_retriver_node(state: ResearchState):
+
+    question = state["question"]
+    analysis = state["analysis"]
+
+    # Build contextual retrieval query
     retrieval_query = f"""
     User question:
     {question}
@@ -302,16 +305,57 @@ def rag_retriver_node(state:ResearchState):
     Research objective:
     {analysis}
     """
-    
-    documents = retriver.invoke(retrieval_query)
-    
+
+    # ---------------------------------
+    # 1. Semantic Search
+    # ---------------------------------
+
+    semantic_results = semantic_retriever.invoke(
+        retrieval_query
+    )
+
+    # ---------------------------------
+    # 2. BM25 Search
+    # ---------------------------------
+
+    bm25_results = bm25_retriever.invoke(
+        retrieval_query
+    )
+
+    # ---------------------------------
+    # 3. RRF Fusion
+    # ---------------------------------
+
+    fused_results = rrf_function(
+        [
+            semantic_results,
+            bm25_results
+        ]
+    )
+
+    # ---------------------------------
+    # 4. Cross Encoder Reranking
+    # ---------------------------------
+
+    final_results = rerank_documents(
+        retrieval_query,
+        fused_results,
+        top_n=5
+    )
+
+    # ---------------------------------
+    # 5. Prepare RAG Context
+    # ---------------------------------
+
     rag_contexts = []
-    
-    for doc in documents:
+
+    for doc in final_results:
+
         rag_contexts.append({
-            'content' : doc.page_content,
-            'metadata' : doc.metadata
+            "content": doc.page_content,
+            "metadata": doc.metadata
         })
+
     return {
-        "rag_results" : rag_contexts
+        "rag_results": rag_contexts
     }

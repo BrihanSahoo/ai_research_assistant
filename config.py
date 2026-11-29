@@ -2,6 +2,7 @@ import os
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
+from sentence_transformers import CrossEncoder
 
 load_dotenv()
 
@@ -20,4 +21,8 @@ embeddings = HuggingFaceEmbeddings(
     encode_kwargs={
         "normalize_embeddings": True
     }
+)
+
+reranker = CrossEncoder(
+    "cross-encoder/ms-marco-MiniLM-L-6-v2"
 )
